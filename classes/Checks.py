@@ -28,10 +28,10 @@ class Checks:
                 logger.info(f"{httpHeaders.ip} banned; already banned")
             httpHeaders.status = HttpHeaders.STATUS_BAD
             return False
-        if rts.ip_whitelist.is_whitelisted(httpHeaders.host, httpHeaders.ip):
+        if rts.ip_whitelist.is_whitelisted(httpHeaders.host, httpHeaders.ip_addr):
             httpHeaders.status = HttpHeaders.STATUS_GOOD
             return True
-        if config.bot_whitelist.check(httpHeaders.ua, httpHeaders.ip):
+        if config.bot_whitelist.check(httpHeaders.ua, httpHeaders.ip_addr):
             if config.get_bool('log', 'bot_whitelist'):
                 logger.info(f"{httpHeaders.ip} bot whitelist match found")
             httpHeaders.status = HttpHeaders.STATUS_GOOD

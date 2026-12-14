@@ -1,5 +1,6 @@
 import pytest
 import time
+import ipaddress
 from classes.Checks import Checks
 from classes.Config import Config
 from classes.HttpHeaders import HttpHeaders
@@ -62,7 +63,10 @@ def test_headers(monkeypatch: pytest.MonkeyPatch, config: Config, rts: RunTimeSt
 
     # ip in bot whitelist
     rts = clean_rts(config)
-    monkeypatch.setattr(config.bot_whitelist, "whitelist_cache", {"CustomUA/1.0": {"10.0.0.1": "match"}})
+    monkeypatch.setattr(
+        config.bot_whitelist, "whitelist_cache",
+        {"CustomUA/1.0": {ipaddress.ip_address("10.0.0.1"): "match"}},
+    )
     assert Checks.headers(http_headers, config, rts) is True
     monkeypatch.undo()
 

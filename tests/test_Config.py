@@ -1,6 +1,7 @@
 import pathlib
 
 import pytest
+from ipaddress import ip_address
 
 from classes.Config import Config, BotWhitelist
 
@@ -29,10 +30,10 @@ def test_whitelist_bot_load(monkeypatch: pytest.MonkeyPatch):
     bot_whitelist = config.bot_whitelist
     assert list(bot_whitelist.whitelist) == ['Google']
     assert len(bot_whitelist.whitelist['Google']) == 2
-    assert bot_whitelist.check("Mozilla/5.0 (compatible; Googlebot/2.1)", "66.249.64.1")
-    assert bot_whitelist.check("Mozilla/5.0 (compatible; Googlebot/2.1)", "2001:4860:4801:10::1")
-    assert not bot_whitelist.check("Mozilla/5.0 (compatible; Googlebot/2.1)", "1.2.3.4")
-    assert not bot_whitelist.check("Mozilla/5.0", "66.249.64.1")
+    assert bot_whitelist.check("Mozilla/5.0 (compatible; Googlebot/2.1)", ip_address("66.249.64.1"))
+    assert bot_whitelist.check("Mozilla/5.0 (compatible; Googlebot/2.1)", ip_address("2001:4860:4801:10::1"))
+    assert not bot_whitelist.check("Mozilla/5.0 (compatible; Googlebot/2.1)", ip_address("1.2.3.4"))
+    assert not bot_whitelist.check("Mozilla/5.0", ip_address("66.249.64.1"))
 
 
 def test_whitelist_bot_load_without_network():
@@ -48,19 +49,19 @@ def test_whitelist_bot_reload(monkeypatch: pytest.MonkeyPatch):
         lambda url, **kwargs: next((v for k, v in data.items() if k in url), {}),
     )
     bot_whitelist = BotWhitelist(Config("test.conf"))
-    assert bot_whitelist.check("Googlebot", "66.249.64.1")
+    assert bot_whitelist.check("Googlebot", ip_address("66.249.64.1"))
     # a refresh replaces the ranges and the lookup cache
     data["google"] = ranges("66.249.65.0/27")
     bot_whitelist.load()
-    assert not bot_whitelist.check("Googlebot", "66.249.64.1")
-    assert bot_whitelist.check("Googlebot", "66.249.65.1")
+    assert not bot_whitelist.check("Googlebot", ip_address("66.249.64.1"))
+    assert bot_whitelist.check("Googlebot", ip_address("66.249.65.1"))
     # a failed refresh keeps the previous ranges of that bot only
     data["google"] = {}
     data["bing"] = ranges("157.55.39.0/24")
     bot_whitelist.load()
-    assert bot_whitelist.check("Googlebot", "66.249.65.1")
-    assert bot_whitelist.check("bingbot", "157.55.39.1")
-    assert not bot_whitelist.check("bingbot", "40.77.167.1")
+    assert bot_whitelist.check("Googlebot", ip_address("66.249.65.1"))
+    assert bot_whitelist.check("bingbot", ip_address("157.55.39.1"))
+    assert not bot_whitelist.check("bingbot", ip_address("40.77.167.1"))
 
 
 def test_config_port_override():
@@ -102,9 +103,9 @@ def test_whitelist_bot_retries_soon_without_ranges(monkeypatch: pytest.MonkeyPat
     assert bot_whitelist.next_load == 1000.0 + BotWhitelist.retry_time
     data[0] = ranges("66.249.64.0/27")
     bot_whitelist.refresh()  # not due yet
-    assert not bot_whitelist.check("Googlebot", "66.249.64.1")
+    assert not bot_whitelist.check("Googlebot", ip_address("66.249.64.1"))
     now[0] += BotWhitelist.retry_time
     bot_whitelist.refresh()
-    assert bot_whitelist.check("Googlebot", "66.249.64.1")
+    assert bot_whitelist.check("Googlebot", ip_address("66.249.64.1"))
     # every bot loaded: back to the hourly refresh
     assert bot_whitelist.next_load == now[0] + BotWhitelist.refresh_time

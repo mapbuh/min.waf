@@ -221,21 +221,17 @@ class BotWhitelist:
         if time.time() >= self.next_load:
             self.load()
 
-    def check(self, user_agent: str, ip: str) -> bool:
-        if not ip:
+    def check(self, user_agent: str, ip_addr: ipaddress.IPv4Address | ipaddress.IPv6Address | None) -> bool:
+        if ip_addr is None:
             return False
         if user_agent in self.whitelist_cache:
-            if ip in self.whitelist_cache[user_agent]:
+            if ip_addr in self.whitelist_cache[user_agent]:
                 return True
-        try:
-            addr = ipaddress.ip_address(ip)
-        except ValueError:
-            return False
         ua_lower = user_agent.lower()
         for bot, networks in self.whitelist_lower.items():
             if bot in ua_lower:
                 for net in networks:
-                    if addr in net:
-                        self.whitelist_cache.setdefault(user_agent, {})[ip] = bot
+                    if ip_addr in net:
+                        self.whitelist_cache.setdefault(user_agent, {})[ip_addr] = bot
                         return True
         return False

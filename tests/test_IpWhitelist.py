@@ -1,4 +1,5 @@
 import pytest
+from ipaddress import ip_address
 from classes.IpWhitelist import IpWhitelist
 from classes.Config import Config
 
@@ -11,21 +12,20 @@ def config(monkeypatch: pytest.MonkeyPatch) -> Config:
 
 def test_is_whitelisted(config: Config):
     ipw = IpWhitelist(config)
-    assert ipw.is_whitelisted("host", "127.0.0.1")
-    assert ipw.is_whitelisted("host", "192.168.0.1")
-    assert ipw.is_whitelisted("host", "192.168.0.3")
-    assert not ipw.is_whitelisted("host", "1.2.3.4")
+    assert ipw.is_whitelisted("host", ip_address("127.0.0.1"))
+    assert ipw.is_whitelisted("host", ip_address("192.168.0.1"))
+    assert ipw.is_whitelisted("host", ip_address("192.168.0.3"))
+    assert not ipw.is_whitelisted("host", ip_address("1.2.3.4"))
 
 
-def test_invalid_ip_is_not_whitelisted_and_warns_once(config, caplog):
-    # a missing or malformed client IP must not log one warning per
-    # configured whitelist network on every request
+def test_missing_ip_is_not_whitelisted_and_warns_once(config, caplog):
+    # a missing or malformed client IP arrives as None and must not log one
+    # warning per configured whitelist network on every request
     import logging
     ipw = IpWhitelist(config)
     caplog.set_level(logging.WARNING, logger='min.waf')
 
-    assert not ipw.is_whitelisted("host", "")
-    assert not ipw.is_whitelisted("host", "not-an-ip")
+    assert not ipw.is_whitelisted("host", None)
     assert caplog.messages == []
 
 
@@ -38,6 +38,6 @@ def test_is_trigger(config: Config):
     assert not ipw.is_trigger("example.com", "5.6.7.8", "/trigger-123", 404)
     assert not ipw.is_trigger("example.com", "5.6.7.8", "/bar", 200)
     assert not ipw.is_trigger("otherhost", "5.6.7.8", "/trigger-123", 200)
-    assert ipw.is_whitelisted("example.com", "5.6.7.8")
-    assert not ipw.is_whitelisted("otherhost", "5.6.7.8")
+    assert ipw.is_whitelisted("example.com", ip_address("5.6.7.8"))
+    assert not ipw.is_whitelisted("otherhost", ip_address("5.6.7.8"))
     assert ipw.is_trigger("www.example.com", "5.6.7.8", "/nova-api/articles", 200)

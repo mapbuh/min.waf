@@ -13,15 +13,14 @@ class IpWhitelist:
     def load(self) -> None:
         self.whitelist.clear()
 
-    def is_whitelisted(self, host: str, ip: str) -> bool:
+    def is_whitelisted(self, host: str, ip_addr: ipaddress.IPv4Address | ipaddress.IPv6Address | None) -> bool:
         logger = logging.getLogger("min.waf")
-        try:
-            addr = ipaddress.ip_address(ip)
-        except ValueError:
-            addr = None
-        if addr is not None:
+        # the temporary whitelist stores the normalized IP strings the
+        # triggers appended, which is what str() of a parsed address gives
+        ip = str(ip_addr) if ip_addr is not None else ''
+        if ip_addr is not None:
             for net in self.config.whitelist_networks():
-                if addr in net:
+                if ip_addr in net:
                     if self.config.get_bool('log', 'whitelist'):
                         logger.debug(f"{ip} permanent whitelist match in {net}")
                     return True

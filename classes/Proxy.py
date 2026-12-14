@@ -338,6 +338,7 @@ class Proxy:
         buffer_decoded = buffer.decode(errors='ignore')
         host: str = ''
         ip: str = ''
+        ip_addr: ipaddress.IPv4Address | ipaddress.IPv6Address | None = None
         ua: str = ''
         referer: str = ''
         upstream_host: str = ''
@@ -353,7 +354,8 @@ class Proxy:
         ip_match = re.search(r'^X-Real-IP: (.*)$', buffer_decoded, re.MULTILINE | re.IGNORECASE)
         if ip_match:
             try:
-                ip = str(ipaddress.ip_address(ip_match.group(1).strip()))
+                ip_addr = ipaddress.ip_address(ip_match.group(1).strip())
+                ip = str(ip_addr)
             except ValueError:
                 ip = ''
         ua_match = re.search(r'^User-Agent: (.*)$', buffer_decoded, re.MULTILINE | re.IGNORECASE)
@@ -378,6 +380,7 @@ class Proxy:
         return HttpHeaders(
             host=host,
             ip=ip,
+            ip_addr=ip_addr,
             ua=ua,
             referer=referer,
             upstream_host=upstream_host,
