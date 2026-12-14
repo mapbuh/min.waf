@@ -58,12 +58,6 @@ class IpData:
         return sum(times[:index_90 + 1])
 
     @property
-    def avg_time(self) -> float:
-        if self.request_count == 0:
-            return 0.0
-        return self.total_time / self.request_count
-
-    @property
     def http_status_bad(self) -> float:
         ignore = self.config.getlistint('main', 'http_status_ignore')
         good = self.config.getlistint('main', 'http_status_good')
@@ -94,14 +88,3 @@ class IpData:
         if self.avail_time == 0:
             return 0.0
         return self.used_time90 / self.avail_time
-
-    @property
-    def score(self) -> float:
-        score = 0.0
-        if self.request_count < 10:
-            return 0
-        # bad http status
-        score += min(10, (self.http_status_bad / 10.0))
-        # steal ratio
-        score += min(10, (self.steal_ratio * 10.0))
-        return score

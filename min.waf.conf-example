@@ -60,20 +60,6 @@ static_files =
     .woff
     .woff2
     .xml
-dynamic_files =
-    .asp
-    .aspx
-    .bin
-    .cgi
-    .dll
-    .exe
-    .jsp
-    .php
-    .pl
-    .py
-    .rb
-    .sh
-
 
 #[whitelist_trigger.example_1]
 #status = 200

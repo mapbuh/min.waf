@@ -55,20 +55,17 @@ def test_avail_time_and_request_count(config: Config):
     assert ipd.request_count == 5
 
 
-def test_total_and_avg_time(config: Config):
+def test_total_time(config: Config):
     ipd = make_ip_data(config)
     assert ipd.total_time == pytest.approx(3.8)
-    assert ipd.avg_time == pytest.approx(0.76)
     # the slowest 10% of requests are left out
     assert ipd.used_time90 == pytest.approx(1.8)
 
 
-def test_http_status_bad_and_score(config: Config):
+def test_http_status_bad(config: Config):
     ipd = make_ip_data(config)
     # Should be 0 because count < http_status_min_count
     assert ipd.http_status_bad == 0
-    # Should be 0 because request_count < 10
-    assert ipd.score == 0
 
 
 def test_http_status_bad_applies_from_min_count(config: Config):
@@ -94,7 +91,6 @@ def test_empty_ip_data(config: Config):
     assert ipd.request_count == 0
     assert ipd.avail_time == 1
     assert ipd.used_time90 == 0.0
-    assert ipd.avg_time == 0.0
 
 
 def test_used_time90_covers_a_single_request(config: Config):
