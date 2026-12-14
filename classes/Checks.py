@@ -24,7 +24,7 @@ class Checks:
             is_banned = httpHeaders.ip in rts.banned_ips
         if is_banned:
             httpHeaders.ban_reason = "already banned"
-            if config.config.getboolean('log', 'bans'):
+            if config.get_bool('log', 'bans'):
                 logger.info(f"{httpHeaders.ip} banned; already banned")
             httpHeaders.status = HttpHeaders.STATUS_BAD
             return False
@@ -32,12 +32,12 @@ class Checks:
             httpHeaders.status = HttpHeaders.STATUS_GOOD
             return True
         if config.bot_whitelist.check(httpHeaders.ua, httpHeaders.ip):
-            if config.config.getboolean('log', 'bot_whitelist'):
+            if config.get_bool('log', 'bot_whitelist'):
                 logger.info(f"{httpHeaders.ip} bot whitelist match found")
             httpHeaders.status = HttpHeaders.STATUS_GOOD
             return True
         if Bots.good_bot(config, httpHeaders.ua):
-            if config.config.getboolean('log', 'good_bots'):
+            if config.get_bool('log', 'good_bots'):
                 logger.info(f"{httpHeaders.ip} good bot: {httpHeaders.ua}")
             httpHeaders.status = HttpHeaders.STATUS_GOOD
             return True
@@ -51,9 +51,9 @@ class Checks:
             return False
         # static files only stay out of the ban statistics: their content is
         # still inspected, and the query string must not make a path static
-        if httpHeaders.path.split('?', 1)[0].endswith(tuple(config.getlist('main', 'static_files'))):
+        if httpHeaders.path.split('?', 1)[0].endswith(config.static_files()):
             httpHeaders.skip_stats = True
-        if config.config.getboolean("main", "inspect_packets"):
+        if config.get_bool("main", "inspect_packets"):
             path_lower = urllib.parse.unquote(httpHeaders.path).lower()
             for signature in config.harmful_patterns():
                 if signature.lower() in path_lower:
@@ -103,9 +103,9 @@ class Checks:
             return True, len(buffer)
         if httpHeaders.status == HttpHeaders.STATUS_BAD:
             return False, clean_upto
-        if not config.config.getboolean('main', 'inspect_packets'):
+        if not config.get_bool('main', 'inspect_packets'):
             return True, clean_upto
-        if clean_upto >= config.config.getint("main", "max_inspect_size"):
+        if clean_upto >= config.get_int("main", "max_inspect_size"):
             return True, clean_upto
         # Inspect only the new data since last clean point
         # an encoded signature is up to 3 times longer (%XX per byte)
@@ -129,13 +129,11 @@ class Checks:
             return True
         if httpHeaders.status == HttpHeaders.STATUS_BAD:
             return False
-        if not config.config.getboolean('main', 'inspect_packets'):
+        if not config.get_bool('main', 'inspect_packets'):
             return True
+        # materialized: the zip is iterated once per part header
         patterns = list(zip(config.harmful_patterns(), config.harmful_patterns_encoded()))
-        upload_filenames = [
-            (name, name.encode().lower())
-            for name in config.getlist('signatures', 'upload_filenames')
-        ]
+        upload_filenames = config.upload_filenames()
         for part_header in part_headers:
             part_header = part_header.lower()
             for signature, encoded in patterns:
@@ -144,7 +142,7 @@ class Checks:
                     httpHeaders.status = HttpHeaders.STATUS_BAD
                     return False
             for filename in MultipartCounter.filenames(part_header):
-                for signature, encoded in upload_filenames:
+                for encoded in upload_filenames:
                     if encoded in filename:
                         httpHeaders.ban_reason = f"Harmful signature detected in upload filename: {signature}"
                         httpHeaders.status = HttpHeaders.STATUS_BAD
@@ -162,10 +160,10 @@ class Checks:
             return True
         if httpHeaders.status == HttpHeaders.STATUS_BAD:
             return False
-        if not config.config.getboolean('main', 'inspect_packets'):
+        if not config.get_bool('main', 'inspect_packets'):
             return True
         reason = ""
-        if chunked and config.config.getboolean('main', 'multipart_block_chunked'):
+        if chunked and config.get_bool('main', 'multipart_block_chunked'):
             reason = "Chunked multipart request"
         elif counter and counter.long_header:
             reason = f"Multipart header longer than {MultipartCounter.max_line} bytes"
@@ -176,7 +174,7 @@ class Checks:
                 (counter.nesting, 'multipart_max_nesting', "nesting in a part header"),
                 (counter.empty_files, 'multipart_max_empty_files', "empty file parts"),
             ):
-                limit = config.config.getint('main', option)
+                limit = config.get_int('main', option)
                 if limit and value > limit:
                     reason = f"Too many multipart {label}: {value} > {limit}"
                     break
@@ -192,9 +190,9 @@ class Checks:
             return True
         if httpHeaders.status == HttpHeaders.STATUS_BAD:
             return False
-        if not config.config.getboolean('main', 'inspect_packets'):
+        if not config.get_bool('main', 'inspect_packets'):
             return True
-        limit = config.config.getint('main', 'urlencoded_max_name_length')
+        limit = config.get_int('main', 'urlencoded_max_name_length')
         if not limit or counter.max_array_name <= limit:
             return True
         httpHeaders.ban_reason = f"Urlencoded array field name too long: {counter.max_array_name} > {limit}"
@@ -207,10 +205,10 @@ class Checks:
             return True
         if httpHeaders.status == HttpHeaders.STATUS_BAD:
             return False
-        if not config.config.getboolean('main', 'inspect_packets'):
+        if not config.get_bool('main', 'inspect_packets'):
             return True
-        names = [name.encode().lower() for name in config.getlist('main', 'session_cookies')]
-        limit = config.config.getint('main', 'session_cookie_max_length')
+        names = config.session_cookies()
+        limit = config.get_int('main', 'session_cookie_max_length')
         for match in Checks._set_cookie.finditer(head):
             name, value = match.group(1).strip().lower(), match.group(2).strip()
             if name not in names:
@@ -228,11 +226,11 @@ class Checks:
 
     @staticmethod
     def bad_http_stats(config: Config, httpHeaders: HttpHeaders, ip_data: IpData) -> bool:
-        return ip_data.http_status_bad >= float(config.config.get('main', 'http_status_bad_threshold'))
+        return ip_data.http_status_bad >= config.get_float('main', 'http_status_bad_threshold')
 
     @staticmethod
     def bad_steal_ratio(config: Config, ip_data: IpData) -> bool:
-        steal_total = config.config.getint('main', 'steal_total')
+        steal_total = config.get_int('main', 'steal_total')
         # stealing needs used_time90 > avail_time + steal_total, and used_time90
         # never exceeds total_time: this skips the 90th percentile sort for
         # almost every request
@@ -240,8 +238,8 @@ class Checks:
             return False
         return (
             ip_data.steal_time < -steal_total
-            and ip_data.avail_time > config.config.getint('main', 'steal_over_time')
-            and ip_data.steal_ratio > config.config.getfloat('main', 'steal_ratio')
+            and ip_data.avail_time > config.get_int('main', 'steal_over_time')
+            and ip_data.steal_ratio > config.get_float('main', 'steal_ratio')
         )
 
     @staticmethod
@@ -260,7 +258,7 @@ class Checks:
         if not httpHeaders.ip.strip():
             return True
 
-        time_frame = config.config.getint('main', 'time_frame')
+        time_frame = config.get_int('main', 'time_frame')
         ip_data = rts.ip_stats.get_or_create(
             httpHeaders.ip,
             lambda: IpData(config, httpHeaders.ip, 'ip', {

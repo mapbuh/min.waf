@@ -160,8 +160,8 @@ class Proxy:
                 Proxy.reject(frontend_socket, response)
 
         response_inspector = ResponseInspector(self.config, httpHeaders)
-        max_inspect_size = self.config.config.getint("main", "max_inspect_size")
-        idle_timeout = self.config.config.getfloat("main", "connection_idle_timeout", fallback=60)
+        max_inspect_size = self.config.get_int("main", "max_inspect_size")
+        idle_timeout = self.config.get_float("main", "connection_idle_timeout")
         # bytearrays drop sent bytes from the front without copying the rest
         to_upstream = bytearray(frontend_buffer)
         to_frontend = bytearray(upstream_buffer)
@@ -391,7 +391,7 @@ class Proxy:
         upstream_socket = None
         try:
             upstream_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            upstream_socket.settimeout(self.config.config.getfloat("main", "connect_timeout", fallback=10))
+            upstream_socket.settimeout(self.config.get_float("main", "connect_timeout"))
             upstream_socket.connect((httpHeaders.upstream_host, httpHeaders.upstream_port))
             upstream_socket.setblocking(False)
         except ConnectionRefusedError:
@@ -531,7 +531,7 @@ class Proxy:
         with rts._counters_lock:
             rts.bans += 1
         new_ban = IpSet.ban(ip, rts, config)
-        if new_ban and config.config.getboolean("log", "bans"):
+        if new_ban and config.get_bool("log", "bans"):
             logging.getLogger("min.waf").info("%s banned; %s", ip, reason or "request rejected")
 
     def log(self, httpHeaders: HttpHeaders, request_whole: bytes) -> None:

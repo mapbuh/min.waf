@@ -79,6 +79,18 @@ def test_config_no_port_override():
     assert config.config.get("main", "lockfile") == "/var/run/min.waf.pid"
 
 
+def test_cached_lookups_refresh_on_reload(tmp_path: pathlib.Path):
+    # the hot-path lookups are cached once per config change (SIGHUP reload)
+    config_file = tmp_path / "waf.conf"
+    config_file.write_text("[main]\nmax_inspect_size = 1000\n")
+    config = Config(str(config_file))
+    assert config.get_int("main", "max_inspect_size") == 1000
+    config_file.write_text("[main]\nmax_inspect_size = 2000\n")
+    assert config.get_int("main", "max_inspect_size") == 1000
+    config.load()
+    assert config.get_int("main", "max_inspect_size") == 2000
+
+
 def test_whitelist_bot_retries_soon_without_ranges(monkeypatch: pytest.MonkeyPatch):
     # a cold cache returns nothing while the download runs in the background;
     # the bots must be retried within a minute, not at the next hourly refresh

@@ -26,13 +26,15 @@ class Config:
         # swap the fully loaded parser in one assignment so worker threads
         # never observe a half-loaded config while a SIGHUP reload runs
         self.config = config
-        self.getlistint.cache_clear()
-        self.harmful_patterns.cache_clear()
-        self.harmful_patterns_encoded.cache_clear()
-        self.longest_harmful_pattern.cache_clear()
-        self.whitelist_triggers.cache_clear()
-        self.whitelist_host_triggers.cache_clear()
-        self.host_has_trigger.cache_clear()
+        for cached in (
+            self.get_bool, self.get_int, self.get_float,
+            self.static_files, self.session_cookies,
+            self.upload_filenames, self.whitelist_networks,
+            self.getlistint, self.harmful_patterns, self.harmful_patterns_encoded,
+            self.longest_harmful_pattern, self.whitelist_triggers,
+            self.whitelist_host_triggers, self.host_has_trigger,
+        ):
+            cached.cache_clear()
 
     def apply_port(self, port: int, config: configparser.ConfigParser) -> None:
         """Run on another port than the config file says.
@@ -47,6 +49,45 @@ class Config:
 
     def getlist(self, section: str, option: str) -> list[str]:
         return [s for s in self.config.get(section, option).split("\n") if s]
+
+    @functools.lru_cache()
+    def get_bool(self, section: str, option: str) -> bool:
+        return self.config.getboolean(section, option)
+
+    @functools.lru_cache()
+    def get_int(self, section: str, option: str) -> int:
+        return self.config.getint(section, option)
+
+    @functools.lru_cache()
+    def get_float(self, section: str, option: str) -> float:
+        return self.config.getfloat(section, option)
+
+    @functools.lru_cache()
+    def static_files(self) -> tuple[str, ...]:
+        """The static file suffixes, once per config change."""
+        return tuple(self.getlist('main', 'static_files'))
+
+    @functools.lru_cache()
+    def session_cookies(self) -> list[bytes]:
+        """Session cookie names lowercased once per config change."""
+        return [name.encode().lower() for name in self.getlist('main', 'session_cookies')]
+
+    @functools.lru_cache()
+    def upload_filenames(self) -> list[bytes]:
+        """Upload filename signatures lowercased once per config change."""
+        return [name.encode().lower() for name in self.getlist('signatures', 'upload_filenames')]
+
+    @functools.lru_cache()
+    def whitelist_networks(self) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+        """The configured whitelist networks, parsed once per config change."""
+        logger = logging.getLogger("min.waf")
+        parsed: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+        for net in self.getlist('main', 'whitelist'):
+            try:
+                parsed.append(ipaddress.ip_network(net))
+            except ValueError as err:
+                logger.warning(f"Whitelist network {net!r}: {err}")
+        return parsed
 
     @functools.lru_cache()
     def getlistint(self, section: str, option: str) -> list[int]:

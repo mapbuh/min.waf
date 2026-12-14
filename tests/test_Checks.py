@@ -149,6 +149,7 @@ def test_content(
     # harmful, but inspection is disabled
     http_headers = clean_http_headers()
     monkeypatch.setitem(config.config['main'], 'inspect_packets', 'False')
+    config.get_bool.cache_clear()  # a SIGHUP reload clears the config caches
     content = b"<script>exec()</script>"
     assert Checks.content(config, http_headers, content, 0) == (True, 0)
     monkeypatch.undo()
@@ -156,6 +157,7 @@ def test_content(
     # harmful, but beyond max inspect size
     http_headers = clean_http_headers()
     monkeypatch.setitem(config.config['main'], 'max_inspect_size', '10')
+    config.get_int.cache_clear()
     content = b"<script></script><script>exec()</script>"
     assert Checks.content(config, http_headers, content, 10) == (True, 10)
     monkeypatch.undo()
@@ -335,6 +337,7 @@ def test_bad_steal_ratio_threshold_is_a_fraction(
     assert ip_data.avail_time == 20
     assert Checks.bad_steal_ratio(config, ip_data) is True
     config.config.set('main', 'steal_ratio', '2.0')
+    config.get_float.cache_clear()  # a SIGHUP reload clears the config caches
     assert Checks.bad_steal_ratio(config, ip_data) is False
 
 

@@ -36,7 +36,7 @@ class RequestInspector:
         self.urlencoded: UrlencodedCounter | None = None
 
     def feed(self, data: bytes) -> bool:
-        max_inspect_size = self.config.config.getint("main", "max_inspect_size")
+        max_inspect_size = self.config.get_int("main", "max_inspect_size")
         if self.in_body and len(self.inspected) >= max_inspect_size and not self.multipart and not self.urlencoded:
             return True
         if not self.in_body:

@@ -61,7 +61,7 @@ class IpData:
     def http_status_bad(self) -> float:
         ignore = self.config.getlistint('main', 'http_status_ignore')
         good = self.config.getlistint('main', 'http_status_good')
-        min_count = self.config.config.getint('main', 'http_status_min_count')
+        min_count = self.config.get_int('main', 'http_status_min_count')
         unique_paths: set[str] = set()
         score = 0.0
         count = 0
