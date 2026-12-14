@@ -15,8 +15,8 @@ class Utils:
         """Get or create the cache directory path."""
         if not cache_dir:
             cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../cache")
-        if not os.path.exists(cache_dir):
-            os.makedirs(cache_dir)
+        # exist_ok: another instance may have created it while we checked
+        os.makedirs(cache_dir, exist_ok=True)
         return cache_dir
 
     @staticmethod
