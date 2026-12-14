@@ -150,6 +150,35 @@ def test_log_contents_handles_both_head_endings(config, tmp_path, head, body):
     assert contents_log.read_text() == body.decode() + '\n===\n'
 
 
+def test_log_files_are_held_open_and_reopened_on_rotation(config, tmp_path):
+    requests_log = tmp_path / 'requests.log'
+    config.config.set('log', 'requests', str(requests_log))
+    config.config.set('log', 'contents', '')
+    headers = HttpHeaders(ip='203.0.113.10', host='example.com', path='/.env', http_status=404)
+    headers.status = HttpHeaders.STATUS_BAD
+    proxy = Proxy.__new__(Proxy)
+    proxy.config = config
+    proxy.log(headers, b'')
+    assert requests_log.read_text() == '/.env\n'
+
+    # logrotate moves the file away: the next write must start a new file
+    requests_log.rename(tmp_path / 'requests.log.1')
+    headers2 = HttpHeaders(ip='203.0.113.10', host='example.com', path='/.passwd', http_status=404)
+    headers2.status = HttpHeaders.STATUS_BAD
+    proxy.log(headers2, b'')
+    assert requests_log.read_text() == '/.passwd\n'
+    assert (tmp_path / 'requests.log.1').read_text() == '/.env\n'
+
+    # a config change to the path reopens too
+    other = tmp_path / 'requests2.log'
+    config.config.set('log', 'requests', str(other))
+    headers3 = HttpHeaders(ip='203.0.113.10', host='example.com', path='/.aws', http_status=404)
+    headers3.status = HttpHeaders.STATUS_BAD
+    proxy.log(headers3, b'')
+    assert other.read_text() == '/.aws\n'
+    assert requests_log.read_text() == '/.passwd\n'
+
+
 def test_request_without_ip_is_not_banned(config, rts, monkeypatch):
     # banning '' would reject every later request without X-Real-IP
     ipset_ban = Mock()

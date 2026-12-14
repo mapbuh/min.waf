@@ -1,12 +1,13 @@
 import logging
 import ipaddress
+import os
 import re
 import select
 import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable
+from typing import Callable, TextIO
 
 from classes.Checks import Checks
 from classes.Config import Config
@@ -291,6 +292,13 @@ class Proxy:
     bad_gateway: bytes = b'HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'
     gateway_timeout: bytes = b'HTTP/1.1 504 Gateway Timeout\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'
 
+    # the request and contents logs held open across requests, as
+    # (path, file); reopened when the config changes the path or a
+    # logrotate moved the file away
+    _requests_log: tuple[str, TextIO | None] = ('', None)
+    _contents_log: tuple[str, TextIO | None] = ('', None)
+    _log_lock = threading.Lock()
+
     @staticmethod
     def reject(sock: socket.socket, response: bytes = forbidden) -> None:
         """Answers the frontend with an error response and closes the connection.
@@ -543,10 +551,12 @@ class Proxy:
         if httpHeaders.logged:
             return
         httpHeaders.logged = True
-        if self.config.config.get('log', 'requests'):
-            with open(self.config.config.get('log', 'requests'), 'a+') as f:
-                f.write(f"{httpHeaders.path}\n")
-        if self.config.config.get('log', 'contents'):
+        requests_path = self.config.config.get('log', 'requests')
+        contents_path = self.config.config.get('log', 'contents')
+        if not requests_path and not contents_path:
+            return
+        contents_line = ''
+        if contents_path:
             decoded = request_whole.decode(errors='ignore')
             head_end = decoded.find("\r\n\r\n")
             sep = 4
@@ -556,5 +566,34 @@ class Proxy:
             if head_end != -1:
                 data = decoded[head_end + sep:]
                 if data:
-                    with open(self.config.config.get('log', 'contents'), 'a+') as f:
-                        f.write(data + "\n===\n")
+                    contents_line = data + "\n===\n"
+        with self._log_lock:
+            if requests_path:
+                self._requests_log = Proxy.append_log(self._requests_log, requests_path, f"{httpHeaders.path}\n")
+            if contents_line:
+                self._contents_log = Proxy.append_log(self._contents_log, contents_path, contents_line)
+
+    @staticmethod
+    def append_log(opened: tuple[str, TextIO | None], path: str, line: str) -> tuple[str, TextIO | None]:
+        """Writes a line through the log file held open for the path.
+
+        The file is reopened when the config changes the path, or when a
+        logrotate moved it away (the inode under the path changed). The
+        flush keeps each write as durable as the previous open-per-request.
+        """
+        opened_path, file = opened
+        if file is not None and opened_path == path:
+            try:
+                rotated = os.stat(path).st_ino != os.fstat(file.fileno()).st_ino
+            except OSError:
+                rotated = True
+            if not rotated:
+                file.write(line)
+                file.flush()
+                return opened
+        if file is not None:
+            file.close()
+        file = open(path, 'a+')
+        file.write(line)
+        file.flush()
+        return path, file
