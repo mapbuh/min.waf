@@ -33,16 +33,18 @@ class ResponseInspector:
             return True, data
         self.head += data
         released = b''
-        while match := self._head_end.search(self.head):
-            if not self._interim.match(self.head):
-                break
+        # interim responses are released unchecked as they complete
+        while (match := self._head_end.search(self.head)) and self._interim.match(self.head):
             released += self.head[:match.end()]
             self.head = self.head[match.end():]
+        match = self._head_end.search(self.head)
         if data and not match and len(self.head) < ResponseInspector.max_head:
             return True, released
         self.checked = True
-        if not Checks.response_headers(self.config, self.httpHeaders, self.head):
+        # only the head is checked: a set-cookie line in the body is text
+        head, rest = (self.head[:match.end()], self.head[match.end():]) if match else (self.head, b'')
+        if not Checks.response_headers(self.config, self.httpHeaders, head):
             return False, b''
-        released += self.head
+        released += head + rest
         self.head = b''
         return True, released

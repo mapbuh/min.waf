@@ -81,6 +81,21 @@ def test_interim_response_does_not_hide_final_head(config):
     assert released == b''
 
 
+def test_body_set_cookie_is_not_a_header(config):
+    # a set-cookie line in the body is text: only the head is checked
+    body = b'<html>\nSet-Cookie: PHPSESSID=' + b'x' * 300 + b'\n</html>'
+    response = HEAD % b'abc123,-' + body
+    assert run(config, [response])[:2] == (True, response)
+
+
+def test_body_set_cookie_is_not_held_back(config):
+    inspector = ResponseInspector(config, HttpHeaders())
+    head = b'HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n'
+    body = b'<html>\nSet-Cookie: PHPSESSID=' + b'x' * 300
+    assert inspector.feed(head + body) == (True, head + body)
+    assert inspector.feed(b'more') == (True, b'more')
+
+
 def test_interim_response_is_released_early(config):
     inspector = ResponseInspector(config, HttpHeaders())
     assert inspector.feed(b'HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200') == (True, b'HTTP/1.1 100 Continue\r\n\r\n')
