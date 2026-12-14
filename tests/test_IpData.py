@@ -74,7 +74,8 @@ def test_http_status_bad_and_score(config: Config):
 def test_steal_time_and_steal_ratio(config: Config):
     ipd = make_ip_data(config)
     assert ipd.steal_time == pytest.approx(4 - 1.8)
-    assert ipd.steal_ratio == pytest.approx((1.8 / 4) * 100.0)
+    # a fraction, comparable to the steal_ratio config value
+    assert ipd.steal_ratio == pytest.approx(1.8 / 4)
 
 
 def test_empty_ip_data(config: Config):

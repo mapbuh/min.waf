@@ -310,6 +310,34 @@ def test_bad_steal_ratio(
     assert Checks.bad_steal_ratio(config, ip_data) is True
 
 
+def test_bad_steal_ratio_threshold_is_a_fraction(
+        monkeypatch: pytest.MonkeyPatch,
+        config: Config,
+) -> None:
+    # the steal_ratio config (0.3 = 30%) compares against used_time90/avail_time
+    http_headers = clean_http_headers()
+    log_lines: ExpiringList = ExpiringList(expiration_time=config.config.getint('main', 'time_frame'))
+    base = time.time()
+    for i in range(9):
+        log_lines.append(base + i, HttpHeaders(
+            ip=http_headers.ip,
+            upstream_response_time=4,
+            ts=base + i,
+        ))
+    log_lines.append(base + 20, HttpHeaders(
+        ip=http_headers.ip,
+        upstream_response_time=5,
+        ts=base + 20,
+    ))
+    ip_data = IpData(config, http_headers.ip, 'ip', {"log_lines": log_lines})
+    # used_time90 (36s) is 1.8 of the available 20s
+    assert ip_data.used_time90 == pytest.approx(36.0)
+    assert ip_data.avail_time == 20
+    assert Checks.bad_steal_ratio(config, ip_data) is True
+    config.config.set('main', 'steal_ratio', '2.0')
+    assert Checks.bad_steal_ratio(config, ip_data) is False
+
+
 def test_static_files_are_still_inspected(config: Config, rts: RunTimeStats) -> None:
     # a static suffix in the query string does not make a path static
     http_headers = clean_http_headers()

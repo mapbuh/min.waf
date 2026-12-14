@@ -90,10 +90,10 @@ class IpData:
 
     @property
     def steal_ratio(self) -> float:
-        '''Steal ratio as percentage of used time90 over available time'''
+        '''Used time90 as a fraction of the available time, like the steal_ratio config'''
         if self.avail_time == 0:
             return 0.0
-        return (self.used_time90 / self.avail_time) * 100.0
+        return self.used_time90 / self.avail_time
 
     @property
     def score(self) -> float:
@@ -103,5 +103,5 @@ class IpData:
         # bad http status
         score += min(10, (self.http_status_bad / 10.0))
         # steal ratio
-        score += min(10, (self.steal_ratio / 10.0))
+        score += min(10, (self.steal_ratio * 10.0))
         return score
