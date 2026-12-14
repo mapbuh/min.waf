@@ -54,7 +54,7 @@ class IpData:
         times = sorted(line.upstream_response_time for line in self._log_lines.values())
         if not times:
             return 0.0
-        index_90 = int(len(times) * 0.9) - 1
+        index_90 = max(0, int(len(times) * 0.9) - 1)
         return sum(times[:index_90 + 1])
 
     @property

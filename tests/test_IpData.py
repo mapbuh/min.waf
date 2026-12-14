@@ -84,3 +84,11 @@ def test_empty_ip_data(config: Config):
     assert ipd.avail_time == 1
     assert ipd.used_time90 == 0.0
     assert ipd.avg_time == 0.0
+
+
+def test_used_time90_covers_a_single_request(config: Config):
+    # a negative index would sum an empty slice and lose the only request
+    ipd = IpData(config, "1.2.3.4", "ip", {})
+    line = HttpHeaders(path="/x", http_status=200, upstream_response_time=5.0)
+    ipd.log_lines.append(line.ts, line)
+    assert ipd.used_time90 == pytest.approx(5.0)
