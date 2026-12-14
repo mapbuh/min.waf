@@ -12,17 +12,25 @@ class IpBlacklist:
     def __init__(self, config: Config) -> None:
         self.config = config
         self.list_valid_until = 0
+        self.url: str = ''
         self.list: dict[str, None] = {}
         self.load()
 
     def load(self) -> None:
-        if not self.config.config.get('main', 'ip_blacklist', fallback=''):
+        url = self.config.config.get('main', 'ip_blacklist', fallback='')
+        if not url:
             self.list = {}
+            self.url = ''
+            self.list_valid_until = 0
             return
+        if url != self.url:
+            # a changed or first URL is fetched right away, not at the next refresh
+            self.url = url
+            self.list_valid_until = 0
         if time.time() < self.list_valid_until:
             return
         blacklist = Utils.requests_get_cached(
-            self.config.config.get('main', 'ip_blacklist'),
+            url,
             timeout=10,
             ttl=self.config.config.getint('main', 'ip_blacklist_refresh_time', fallback=3600)
         )
