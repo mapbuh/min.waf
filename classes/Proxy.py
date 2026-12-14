@@ -344,7 +344,12 @@ class Proxy:
         upstream_port: int = 0
         host_match = re.search(r'^Host: (.*)$', buffer_decoded, re.MULTILINE | re.IGNORECASE)
         if host_match:
-            host = host_match.group(1).strip().split(':')[0]
+            host_value = host_match.group(1).strip()
+            if host_value.startswith('['):
+                # RFC 3986: an IPv6 literal is bracketed, the port follows the bracket
+                host = host_value[1:].split(']', 1)[0]
+            else:
+                host = host_value.split(':')[0]
         ip_match = re.search(r'^X-Real-IP: (.*)$', buffer_decoded, re.MULTILINE | re.IGNORECASE)
         if ip_match:
             try:

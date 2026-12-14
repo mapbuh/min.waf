@@ -104,6 +104,13 @@ def test_parse_headers_complex():
     assert headers.referer == "https://offnews.bg/"
 
 
+def test_parse_headers_ipv6_host():
+    # the port of a bracketed IPv6 literal follows the bracket
+    request = b"GET / HTTP/1.1\r\nHost: [2001:db8::1]:8080\r\n\r\n"
+    headers = Proxy.__new__(Proxy).parse_headers(DummySocket(), request)
+    assert headers.host == "2001:db8::1"
+
+
 def test_parse_headers_invalid_values():
     request = b"GET / HTTP/1.1\r\nX-Real-IP: not-an-ip\r\nMinWaf-Dest: app:99999\r\n\r\n"
     headers = Proxy.__new__(Proxy).parse_headers(DummySocket(), request)
