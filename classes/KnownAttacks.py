@@ -22,8 +22,8 @@ class KnownAttacks:
     def is_known(config: Config, httpHeaders: HttpHeaders) -> bool:
         if httpHeaders.http_status not in [404, 500]:
             return False
-        for attack in config.getlist('main', 'known_attacks'):
-            if attack.lower() in httpHeaders.path.lower():
-                httpHeaders.ban_reason = f"Known attack detected: {httpHeaders.req}"
-                return True
+        pattern = config.known_attacks_pattern()
+        if pattern and pattern.search(httpHeaders.path.encode().lower()):
+            httpHeaders.ban_reason = f"Known attack detected: {httpHeaders.req}"
+            return True
         return False

@@ -60,6 +60,7 @@ class MinWaf:
                 "config_harmful_patterns": self.config.harmful_patterns.cache_info(),
                 "config_harmful_patterns_encoded": self.config.harmful_patterns_encoded.cache_info(),
                 "config_host_has_trigger": self.config.host_has_trigger.cache_info(),
+                "config_known_attacks_pattern": self.config.known_attacks_pattern.cache_info(),
                 "config_longest_harmful_pattern": self.config.longest_harmful_pattern.cache_info(),
                 "config_session_cookies": self.config.session_cookies.cache_info(),
                 "config_static_files": self.config.static_files.cache_info(),

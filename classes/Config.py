@@ -4,6 +4,7 @@ import ipaddress
 import logging
 import os
 import random
+import re
 import time
 
 from classes.Utils import Utils
@@ -28,7 +29,7 @@ class Config:
         self.config = config
         for cached in (
             self.get_bool, self.get_int, self.get_float,
-            self.static_files, self.session_cookies,
+            self.static_files, self.known_attacks_pattern, self.session_cookies,
             self.upload_filenames, self.whitelist_networks,
             self.getlistint, self.harmful_patterns, self.harmful_patterns_encoded,
             self.longest_harmful_pattern, self.whitelist_triggers,
@@ -66,6 +67,14 @@ class Config:
     def static_files(self) -> tuple[str, ...]:
         """The static file suffixes, once per config change."""
         return tuple(self.getlist('main', 'static_files'))
+
+    @functools.lru_cache()
+    def known_attacks_pattern(self) -> re.Pattern[bytes] | None:
+        """All known attack paths as one lowercased pattern, per config change."""
+        attacks = self.getlist('main', 'known_attacks')
+        if not attacks:
+            return None
+        return re.compile(b'|'.join(re.escape(attack.encode().lower()) for attack in attacks))
 
     @functools.lru_cache()
     def session_cookies(self) -> list[bytes]:
