@@ -22,6 +22,8 @@ class Proxy:
     buffer_size: int = 8192  # 8 KB
     # stop reading a side while this much of its data waits for the other side
     max_buffer: int = 262144  # 256 KB
+    # drop a connection whose headers do not end within this many bytes
+    max_header_size: int = 65536  # 64 KB
 
     _head_end = re.compile(rb'\r?\n\r?\n')
     _hop_header = re.compile(rb'^(connection|keep-alive|proxy-connection)[ \t]*:', re.IGNORECASE)
@@ -128,6 +130,10 @@ class Proxy:
                 if Proxy._head_end.search(buffer):
                     epoll.unregister(frontend_socket.fileno())
                     break
+                if len(buffer) > Proxy.max_header_size:
+                    epoll.unregister(frontend_socket.fileno())
+                    frontend_socket.close()
+                    return buffer
         return buffer
 
     def forward(

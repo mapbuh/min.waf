@@ -248,6 +248,20 @@ def test_every_head_ending_ends_the_read(proxy, monkeypatch, eol):
     frontend.close.assert_not_called()
 
 
+def test_oversized_headers_are_dropped(proxy, monkeypatch):
+    # only the deadline bounded the buffer before: a fast client could
+    # push hundreds of MB of header-less bytes into one connection
+    frontend = MagicMock()
+    frontend.fileno.return_value = 10
+    frontend.recv.return_value = b'A' * 8192
+    poller = MagicMock()
+    poller.__enter__.return_value = poller
+    poller.poll.return_value = [(10, select.EPOLLIN)]
+    monkeypatch.setattr('classes.Proxy.select.epoll', lambda: poller)
+    assert len(proxy.read_headers(frontend, b'')) == 9 * 8192
+    frontend.close.assert_called_once()
+
+
 def test_temporary_write_backpressure_preserves_response(proxy, monkeypatch):
     frontend, upstream = MagicMock(), MagicMock()
     frontend.fileno.return_value = 10
