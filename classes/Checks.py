@@ -172,7 +172,7 @@ class Checks:
         elif counter:
             for value, option, label in (
                 (counter.parts, 'multipart_max_parts', "parts"),
-                (counter.part_headers, 'multipart_max_part_headers', "headers in a part"),
+                (counter.max_part_headers, 'multipart_max_part_headers', "headers in a part"),
                 (counter.nesting, 'multipart_max_nesting', "nesting in a part header"),
                 (counter.empty_files, 'multipart_max_empty_files', "empty file parts"),
             ):

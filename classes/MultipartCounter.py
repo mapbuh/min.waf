@@ -7,7 +7,7 @@ class MultipartCounter:
     Follows PHP's rfc1867 parser: a part starts at a line beginning with
     '--' + boundary and its headers end at the first empty line. A header line
     starting with whitespace, or without ':', continues the previous header.
-    Counts the parts, the header lines of the current part, the parts with an
+    Counts the parts, the most header lines a part had, the parts with an
     empty filename and the '[' nesting of part headers, which drive PHP's
     memory use while parsing the body.
     """
@@ -26,6 +26,7 @@ class MultipartCounter:
         self.empty_file: bool = False
         self.parts: int = 0
         self.part_headers: int = 0
+        self.max_part_headers: int = 0
         self.empty_files: int = 0
         self.nesting: int = 0
         self.long_header: bool = False
@@ -91,6 +92,7 @@ class MultipartCounter:
             self.in_headers = False
             return
         self.part_headers += 1
+        self.max_part_headers = max(self.max_part_headers, self.part_headers)
         if line_size > MultipartCounter.max_line:
             self.long_header = True
         if self.header is not None and (line[:1].isspace() or b':' not in line):

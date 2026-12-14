@@ -139,6 +139,15 @@ def test_too_many_part_headers_is_blocked(config):
     assert http_headers.ban_reason == "Too many multipart headers in a part: 17 > 16"
 
 
+def test_too_many_part_headers_in_one_feed_is_blocked(config):
+    # the part and its closing boundary arrive in one chunk, so the count
+    # resets before the per-feed limit check can see it
+    body = b'--xyz\r\nContent-Disposition: form-data; name="a"\r\n' + b'A: 1\r\n' * 100
+    clean, http_headers = inspect(config, [multipart_head() + body])
+    assert not clean
+    assert http_headers.ban_reason == "Too many multipart headers in a part: 101 > 16"
+
+
 def test_deep_nesting_is_blocked(config):
     body = part(b'a' + b'[]' * 17, b'1')
     clean, http_headers = inspect(config, [multipart_head() + body])

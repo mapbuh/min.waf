@@ -48,6 +48,9 @@ def test_counts_headers_of_current_part():
     body = b'--xyz\r\nContent-Disposition: form-data; name="a"\r\n' + b'X-A: 1\r\n' * 50
     assert feed(body).part_headers == 51
     assert feed(body + b'\r\ndata\r\n--xyz\r\nA: 1\r\n').part_headers == 1
+    # the most a part had is kept, so a part that ends within one feed is not missed
+    counter = feed(body + b'\r\ndata\r\n--xyz\r\nA: 1\r\n')
+    assert counter.max_part_headers == 51
 
 
 def test_empty_filename_variants():
