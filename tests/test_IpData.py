@@ -65,10 +65,21 @@ def test_total_and_avg_time(config: Config):
 
 def test_http_status_bad_and_score(config: Config):
     ipd = make_ip_data(config)
-    # Should be 0 because count <= http_status_min_count
+    # Should be 0 because count < http_status_min_count
     assert ipd.http_status_bad == 0
     # Should be 0 because request_count < 10
     assert ipd.score == 0
+
+
+def test_http_status_bad_applies_from_min_count(config: Config):
+    # the ratio counts once there are http_status_min_count unique paths
+    log_lines: ExpiringList[HttpHeaders] = ExpiringList(60)
+    base = time.time()
+    for i in range(config.config.getint('main', 'http_status_min_count')):
+        line = HttpHeaders(path=f"/p{i}", http_status=404, ts=base + i)
+        log_lines.append(line.ts, line)
+    ipd = IpData(config, "1.2.3.4", "ip", {"log_lines": log_lines})
+    assert ipd.http_status_bad == pytest.approx(1.0)
 
 
 def test_steal_time_and_steal_ratio(config: Config):

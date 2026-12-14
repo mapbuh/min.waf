@@ -81,7 +81,7 @@ class IpData:
             if line.http_status in good:
                 continue
             score += 1.0  # base score for bad status
-        return score / count if count > min_count else 0
+        return score / count if count >= min_count else 0
 
     @property
     def steal_time(self) -> float:
