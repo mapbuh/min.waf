@@ -233,6 +233,21 @@ def test_trickled_headers_cannot_hold_worker_indefinitely(proxy, monkeypatch):
     poller.poll.assert_called_once_with(4)
 
 
+@pytest.mark.parametrize('eol', [b'\r\n\r\n', b'\n\n', b'\r\n\n', b'\n\r\n'])
+def test_every_head_ending_ends_the_read(proxy, monkeypatch, eol):
+    # the same endings _head_end matches for RequestInspector and the logs
+    request = b'GET / HTTP/1.1\nHost: x' + eol
+    frontend = MagicMock()
+    frontend.fileno.return_value = 10
+    frontend.recv.return_value = request
+    poller = MagicMock()
+    poller.__enter__.return_value = poller
+    poller.poll.side_effect = [[(10, select.EPOLLIN)], AssertionError('busy loop')]
+    monkeypatch.setattr('classes.Proxy.select.epoll', lambda: poller)
+    assert proxy.read_headers(frontend, b'') == request
+    frontend.close.assert_not_called()
+
+
 def test_temporary_write_backpressure_preserves_response(proxy, monkeypatch):
     frontend, upstream = MagicMock(), MagicMock()
     frontend.fileno.return_value = 10

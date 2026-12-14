@@ -125,7 +125,7 @@ class Proxy:
                     elif event & (select.EPOLLHUP | select.EPOLLERR):
                         frontend_socket.close()
                         return buffer
-                if buffer.find(b'\r\n\r\n') != -1 or buffer.find(b'\n\n') != -1:
+                if Proxy._head_end.search(buffer):
                     epoll.unregister(frontend_socket.fileno())
                     break
         return buffer
